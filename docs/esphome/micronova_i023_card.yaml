@@ -1,0 +1,104 @@
+# Home Assistant dashboard card for the entities of micronova_i023.yaml
+# (Edit dashboard > Add card > Manual). The entity ids come from the device and entity names
+# of that file: adjust them if you renamed anything.
+type: vertical-stack
+cards:
+  - type: tile
+    entity: switch.micronova_i023_stove
+    name: Pellet stove
+    icon: mdi:fire
+    color: red
+    state_content:
+      - state
+      - last-changed
+    tap_action:
+      action: toggle
+
+  - type: entities
+    show_header_toggle: false
+    entities:
+      - entity: sensor.micronova_i023_state
+        name: State
+        icon: mdi:state-machine
+      - entity: sensor.micronova_i023_current_power
+        name: Current power
+        icon: mdi:fire-circle
+
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: entity
+        entity: sensor.micronova_i023_water_temperature
+        name: Water
+        icon: mdi:water-thermometer
+      - type: entity
+        entity: sensor.micronova_i023_fumes_temperature
+        name: Fumes
+        icon: mdi:smoke
+      - type: entity
+        entity: sensor.micronova_i023_ambient_temperature
+        name: Ambient
+        icon: mdi:home-thermometer
+
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: entity
+        entity: sensor.micronova_i023_power_setting
+        name: Power setting
+        icon: mdi:speedometer
+      - type: tile
+        entity: button.micronova_i023_power_down
+        name: Power -
+        icon: mdi:minus-circle-outline
+        color: amber
+        hide_state: true
+        tap_action:
+          action: toggle
+      - type: tile
+        entity: button.micronova_i023_power_up
+        name: Power +
+        icon: mdi:plus-circle-outline
+        color: deep-orange
+        hide_state: true
+        tap_action:
+          action: toggle
+
+  - type: tile
+    entity: number.micronova_i023_water_setpoint
+    name: Water setpoint
+    icon: mdi:thermometer-water
+    color: blue
+    features:
+      - type: numeric-input
+        style: buttons
+
+  - type: grid
+    columns: 3
+    square: false
+    cards:
+      - type: entity
+        entity: sensor.micronova_i023_current_session
+        name: Session
+        icon: mdi:timer-outline
+      - type: entity
+        entity: sensor.micronova_i023_ignitions
+        name: Ignitions
+        icon: mdi:counter
+      - type: entity
+        entity: sensor.micronova_i023_total_hours_on
+        name: Total hours
+        icon: mdi:clock-check-outline
+
+  - type: tile
+    entity: button.micronova_i023_reset_counters
+    name: Reset counters
+    icon: mdi:restart
+    color: grey
+    hide_state: true
+    tap_action:
+      action: toggle
+      confirmation:
+        text: Reset the number of ignitions and the total hours?

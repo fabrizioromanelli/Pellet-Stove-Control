@@ -9,11 +9,13 @@
 This project lets you smart control any pellet stove driven by a Micronova N100 controller, through MQTT (Home Assistant, openHAB, ...).
 The firmware is an Arduino sketch for the ESP8266, tested on a Wemos D1 mini (the board the PCB is designed for) connected to a Micronova N100 controller.
 It also builds for the ESP32 (see [Circuit diagram](#circuit-diagram) for the pins), but it has not been tested on ESP32 hardware.
-Other Micronova boards could work too, but this is left to the user/developer (the memory mapping may change).
+Other Micronova boards could work too, but their memory mapping, and sometimes their serial connector, can differ: see [Other Micronova boards and known issues](#other-micronova-boards-and-known-issues).
 
 Repository content:
 - [`Pellet-Stove-Control.ino`](Pellet-Stove-Control.ino): the firmware.
 - [`docs/micronova_stove_commands_mapping.xlsx`](docs/micronova_stove_commands_mapping.xlsx): registers, command frames and stove states.
+- [`docs/other_micronova_boards.md`](docs/other_micronova_boards.md): other Micronova boards (I023, L023, N100 with a different memory map), their registers, known issues and troubleshooting.
+- [`docs/esphome/`](docs/esphome): ESPHome configuration and Home Assistant card for a Micronova I023 on the same interface board.
 - [`PCB/`](PCB): schematic and KiCad project of the interface board.
 
 ## The Pellet Stove Control works with
@@ -75,7 +77,7 @@ pellet stove!).
 - Solius Geres
 - L'Asolana Marina
 
-Apart from the Micronova N100 (Palazzetti Ecofire Violetta 7), these stoves have not been tested with this firmware: they are reported to use Micronova controllers, whose memory mapping can differ.
+Apart from the Micronova N100 (Palazzetti Ecofire Violetta 7), these stoves have not been tested with this firmware: they are reported to use Micronova controllers, whose memory mapping can differ. The other boards tried so far, with their registers and status, are in [Other Micronova boards and known issues](#other-micronova-boards-and-known-issues).
 The register hints in brackets come from other Micronova firmwares: in this sketch `fumesTempAddr` is the RAM address of the fumes temperature, while `flamePowerAddr` (live flame power) does not exist, since the `power` topic reports the flame power setting (`powerSetAddr`, EEPROM).
 </details>
 
@@ -84,14 +86,14 @@ The following components are needed:
 - 1 x ESP8266 (Wemos D1 mini or similar), powered via USB (the stove side is isolated, see the circuit diagram).
 - 3 x PC817 optocouplers.
 - 3 x 510 Ohm resistors.
-- 1 x 3-way 5.08 mm terminal block (V1.1 PCB), or for a hand-wired interface:
+- 1 x 3-way 5.08 mm terminal block (V1.1 and V1.2 PCB), or for a hand-wired interface:
   - 1 x RJ11 male connector (if your stove has a female RJ11 connected to the serial interface), or
   - 1 x DB9 (DE-9) male connector (if your stove has a DB9 female connector).
 
 ## Circuit diagram
 ![Schematics](PCB/Schematics.png)
 
-The schematic shows the same interface twice, as two alternatives: for the RJ11 connector (top) and for the DB9 connector (bottom); the V1.1 PCB uses the same circuit with a terminal block. The stove serial line is a single wire used in both directions:
+The schematic shows the same interface twice, as two alternatives: for the RJ11 connector (top) and for the DB9 connector (bottom); the V1.1 and V1.2 PCBs use the same circuit with a terminal block. The stove serial line is a single wire used in both directions:
 - **TX** (U1/U4): when the ESP TX pin is LOW, the optocoupler pulls the stove serial line to GND.
 - **RX** (U3/U6): copies the serial line to the ESP RX pin, but it is powered (through U2/U5) only while **Enable RX** is LOW. The firmware keeps Enable RX HIGH and pulls it LOW only while it waits for a reply of the stove, so the ESP never hears its own transmissions.
 
@@ -139,8 +141,10 @@ The pinout above has to be checked on the stove itself, as it can change from on
 If you have a multimeter, you can check it like this: put the COM probe on the pin marked GND in the diagram and the red probe on the pin marked Serial, then move it to the 20V pin, and finally to the 5V pin. The readings (in this order) should be 5V, then 20V, then 5V again.
 5V goes to 5V (from the stove), GND to GND (from the stove) and Serial to Serial (from the stove). The 20V pin is only needed if you want to power the board from it through a buck converter (to the 3.3V pin) instead of via USB.
 
+**Never connect a pin above 5V to the 5V terminal of the board**: on some boards the supply pin of the serial connector is higher, e.g. about 17V on pin 3 of the DB-9 connector of the Micronova L023, and the board can't receive anything. Feed the 5V terminal through a 5V buck converter instead (see [Other Micronova boards and known issues](docs/other_micronova_boards.md#the-supply-pin-at-about-17-v)).
+
 ## PCB project
-The folder PCB contains the KiCad 10 project of the Printed Circuit Board of the Pellet Stove Control: `TantrixStoveControl.kicad_*` is the V1.1 board, with the 3 pin terminal block. The archive `TantrixStoveControl-1.1 - KiCad-10.0.zip` contains the previous V1.0 layout (two boards, with RJ11 and DB9 connector) and the same schematic.
+The folder PCB contains the KiCad 10 project of the Printed Circuit Board of the Pellet Stove Control: `TantrixStoveControl.kicad_*` is the V1.2 board, with the 3 pin terminal block. V1.2 has the same circuit and connections as V1.1, with the right labels on the terminal block: on V1.1 boards, and on the V1.0 board with three stove pads, the GND and SERIAL labels are swapped (the middle pin, next to 5V, is SERIAL, the outer one is GND). The archive `TantrixStoveControl-1.1 - KiCad-10.0.zip` contains the previous V1.0 layout (two boards, with RJ11 and DB9 connector) and the same schematic.
 
 Front PCB board:
 
@@ -274,7 +278,26 @@ The serial line runs at 1200 baud, 8 data bits, no parity, 2 stop bits:
 - write: the board sends `[opcode, address, value, checksum]`
 - opcodes: `0x00` RAM read, `0x80` RAM write, `0x20` EEPROM read, `0xA0` EEPROM write; checksum = opcode + address + value (mod 256)
 
-Replies whose checksum doesn't match the requested register are discarded. Registers, command frames and stove states are detailed in [docs/micronova_stove_commands_mapping.xlsx](docs/micronova_stove_commands_mapping.xlsx).
+Replies whose checksum doesn't match the requested register are discarded. Registers, command frames and stove states are detailed in [docs/micronova_stove_commands_mapping.xlsx](docs/micronova_stove_commands_mapping.xlsx); its *Other Boards* sheet lists the registers found on other Micronova boards.
+
+## Other Micronova boards and known issues
+The memory mapping of this firmware is the one of the Micronova N100 it was developed on. Other boards tried so far:
+
+|Controller|Stove|Status|
+|---|---|---|
+|N100, different memory map|Stylefuego (Linea VZ) LVZ 006-09B|works once the fumes, power and temperature addresses and the `ON` command are changed in the sketch; room fan speed not found yet (`fan` reads `255`)|
+|I023_6 (hydro)|Kondor hydro stove, with a replacement board|works with ESPHome on the same interface board, see [`docs/esphome/`](docs/esphome)|
+|L023 (probably)|Canadian Stove Elipse 12C|works with a 5V buck converter on pin 3 of the DB-9 (about 17.5V), GND and SERIAL swapped, and other addresses and `ON` command in the sketch|
+|L023_8|Klover Ecompact 270S|open: about 16.5V on pin 3 of the DB-9, the boiler never answered|
+
+Known issues:
+- `tempset`, `power` and `fan` read `255`, or `fumetemp` makes no sense: the board keeps those values at other addresses.
+- `ON` does nothing while `OFF` works: some boards ignore the power button command (`0x5A` in RAM `0x58`) and switch on with `0x01` in RAM `0x21` instead.
+- On the L023 the supply pin of the DB-9 (pin 3) is at about 17V: feed the 5V terminal of the board through a 5V buck converter.
+- On V1.0 and V1.1 boards the GND and SERIAL labels of the stove connections are swapped, see [PCB project](#pcb-project).
+- The values change only after a reboot: the stove is read every 30 minutes, see [MQTT topics](#mqtt-topics).
+
+Register maps, wiring checks, troubleshooting and how to map the registers of a new board are in [docs/other_micronova_boards.md](docs/other_micronova_boards.md).
 
 ## Home Assistant
 The firmware supports the Home Assistant [MQTT discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery): once the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) is set up on the same broker, the stove shows up by itself as a **Pellet Stove** device (*Settings > Devices & services > MQTT*). No YAML, helper or automation is needed.
@@ -395,3 +418,8 @@ The header picture is served from `/local/`, i.e. it must be copied to the `www`
 An example of how the stove looks like in the Home Assistant Dashboard follows:
 
 <img width="507" height="694" alt="stove_ui_english" src="https://github.com/user-attachments/assets/de362841-d9f4-4ab8-b2a0-c1b178b3bd08" />
+
+## Acknowledgements
+Special thanks to:
+- Enrico, for the suggestions and for sharing the register map and the ESPHome integration of the Micronova I023;
+- Matthieu, for the tests, the wiring and supply fixes and the register map that made the Canadian Stove Elipse 12C work.
