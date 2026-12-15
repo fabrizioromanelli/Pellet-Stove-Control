@@ -4,8 +4,6 @@
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="200">
 </a>
 
-**I have prebuilt kits, ask me if you need any information!**
-
 This project lets you smart control any pellet stove driven by a Micronova N100 controller, through MQTT (Home Assistant, openHAB, ...).
 The firmware is an Arduino sketch for the ESP8266, tested on a Wemos D1 mini (the board the PCB is designed for) connected to a Micronova N100 controller.
 It also builds for the ESP32 (see [Circuit diagram](#circuit-diagram) for the pins), but it has not been tested on ESP32 hardware.
